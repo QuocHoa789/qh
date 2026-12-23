@@ -19,6 +19,46 @@ export default {
     // Assign only the path and query so even a path starting with // cannot change hosts.
     if (url.pathname === "/admin/")
       return Response.redirect(url.origin + "/admin", 308);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const path = url.pathname;
+    const heavy = path === "/api/file";
+    const max = heavy ? 10 * 1024 * 1024 + 4096 : 16384;
+    if (Number(request.headers.get("Content-Length") || 0) > max)
+      return fail(413, "Yêu cầu quá lớn");
+    if (
+      heavy &&
+      !/(?:^|; *)__Host-noa=[a-f0-9]{64}(?:;|$)/.test(
+        request.headers.get("cookie") || "",
+      )
+    )
+      return fail(401, "Cần đăng nhập");
+    if (
+      !/^\/(?:admin|health|version|app\.js|style\.css|api\/[a-z-]+|raw\/[0-9a-f]{32}|noa-dark-v3\/(?:app\.js|style\.css))?$/.test(
+        path,
+      )
+    )
+      return fail(404, "Không tìm thấy");
+    try {
+      for (const binding of [
+        env.REQUESTS,
+        path === "/api/login"
+          ? env.LOGINS
+          : path.startsWith("/raw/")
+            ? env.RAW_READS
+            : null,
+      ]) {
+        if (binding && !(await binding.limit({ key: ip })).success) {
+          const response = fail(
+            429,
+            "Quá nhiều yêu cầu. Hãy thử lại sau một phút.",
+          );
+          response.headers.set("Retry-After", "60");
+          return response;
+        }
+      }
+    } catch {
+      return fail(503, "Tạm thời không kiểm tra được giới hạn truy cập.");
+    }
     const target = new URL(origin);
     target.pathname = url.pathname;
     target.search = url.search;

@@ -3,3 +3,18 @@ main = "worker.js"
 compatibility_date = "2026-01-01"
 workers_dev = true
 keep_vars = true
+
+[[ratelimits]]
+name = "REQUESTS"
+namespace_id = "63161"
+simple = { limit = 240, period = 60 }
+
+[[ratelimits]]
+name = "LOGINS"
+namespace_id = "63162"
+simple = { limit = 8, period = 60 }
+
+[[ratelimits]]
+name = "RAW_READS"
+namespace_id = "63163"
+simple = { limit = 40, period = 60 }
